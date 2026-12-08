@@ -93,12 +93,23 @@ app/src/main/java/com/example/
 # Build Debug APK
 ./gradlew :app:assembleDebug
 
-# Build Release AAB (requires signing environment variables)
-./gradlew :app:bundleRelease
+# Build Release APK & App Bundle (requires KEYSTORE_PATH, STORE_PASSWORD, KEY_PASSWORD)
+./gradlew :app:assembleRelease :app:bundleRelease
 
 # Run Firestore Security Rules Unit Tests (with local emulator on port 8085)
 FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js
 ```
+
+### GitHub Actions (Automatic `.apk` & `.aab` Downloads)
+
+This repository includes `.github/workflows/android-build.yml`. Whenever you push to GitHub:
+
+1. Open your repository's **Actions** tab on GitHub and select the latest **Build Android APK & AAB** workflow run.
+2. Scroll to **Artifacts** at the bottom of the run summary to download:
+   - `freshunt-plus-debug-apk` (`app-debug.apk` for direct device testing with Google Sign-In)
+   - `freshunt-plus-release-apk` (`app-release.apk`)
+   - `freshunt-plus-release-aab` (`app-release.aab` for Google Play Console)
+3. *(Optional for Play Store publishing)* Add repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, and `RELEASE_KEY_PASSWORD` (alias `upload`) in **Settings → Secrets and variables → Actions**; if omitted, CI signs release artifacts with a temporary build keystore automatically.
 
 > **Note on Additional Firebase Console Services:**  
 > This workspace provisions **Cloud Firestore** and **Google Sign-In** automatically. To enable **Phone Auth SMS OTP**, **Firebase Storage**, **Cloud Functions** (for one-time Super Admin provisioning), **Firebase Cloud Messaging**, **Firebase Crashlytics**, and the **Web Super Admin Dashboard**, configure those products in the Firebase Console for project `gen-lang-client-0442065248`.
