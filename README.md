@@ -102,9 +102,9 @@ FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js
 
 ### GitHub Actions (Automatic `.apk` & `.aab` Downloads)
 
-This repository includes `.github/workflows/android-build.yml`. Whenever you push to GitHub:
+This repository includes `.github/workflows/android.yml`. Whenever you push to GitHub:
 
-1. Open your repository's **Actions** tab on GitHub and select the latest **Build Android APK & AAB** workflow run.
+1. Open your repository's **Actions** tab on GitHub and select the latest **Build Freshunt Plus APK & AAB** workflow run.
 2. Scroll to **Artifacts** at the bottom of the run summary to download:
    - `freshunt-plus-debug-apk` (`app-debug.apk` for direct device testing with Google Sign-In)
    - `freshunt-plus-release-apk` (`app-release.apk`)
