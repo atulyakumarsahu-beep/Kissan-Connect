@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "PublicFarmer": {
+      "title": "PublicFarmer",
+      "description": "Non-PII public farmer profile card for community discovery and post attribution.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the farmer." },
+        "displayName": { "type": "string", "description": "Farmer display name." },
+        "state": { "type": "string", "description": "Indian state name." },
+        "district": { "type": "string", "description": "District name." },
+        "village": { "type": "string", "description": "Village or block name." },
+        "crops": { "type": "array", "description": "Up to 10 primary crops grown." },
+        "farmSizeAcres": { "type": "number", "description": "Cultivated land size in acres." },
+        "farmingType": {
+          "type": "string",
+          "enum": ["ORGANIC", "TRADITIONAL", "MIXED", "HORTICULTURE", "DAIRY_CROP"],
+          "description": "Primary farming practice."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "hi", "or"],
+          "description": "Preferred app language code."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Active farmer account marker used for scoped discovery queries."
+        },
+        "mobileVerified": { "type": "boolean", "description": "Whether farmer completed mobile verification." },
+        "bio": { "type": "string", "description": "Optional short farming bio." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "state",
+        "district",
+        "village",
+        "crops",
+        "farmSizeAcres",
+        "farmingType",
+        "preferredLanguage",
+        "accountStatus",
+        "mobileVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FarmerPrivate": {
+      "title": "FarmerPrivate",
+      "description": "Strictly isolated PII record containing verified mobile number and email.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mobileNumber", "createdAt", "updatedAt"]
+    },
+    "MobileRegistry": {
+      "title": "MobileRegistry",
+      "description": "Uniqueness lock ensuring one farmer account per verified mobile number.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "createdAt"]
+    },
+    "KisanPost": {
+      "title": "KisanPost",
+      "description": "Community feed post authored by a verified farmer.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorLocation": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["CROP_ADVICE", "MANDI_PRICE", "WEATHER_SOIL", "SUCCESS_STORY", "EQUIPMENT"]
+        },
+        "cropTag": { "type": "string" },
+        "content": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["community"] },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "authorLocation",
+        "category",
+        "cropTag",
+        "content",
+        "visibility",
+        "likesCount",
+        "commentsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Tracks individual farmer likes on a post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "postId": { "type": "string" },
+        "postVisibility": { "type": "string", "enum": ["community"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "postId", "postVisibility", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Farmer comment on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "postVisibility": { "type": "string", "enum": ["community"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorLocation": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "postVisibility", "authorId", "authorName", "authorLocation", "text", "createdAt"]
+    },
+    "FarmerChat": {
+      "title": "FarmerChat",
+      "description": "1-to-1 Kisan Messenger conversation between two farmers.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "userAId": { "type": "string" },
+        "userAName": { "type": "string" },
+        "userBId": { "type": "string" },
+        "userBName": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participantUids",
+        "userAId",
+        "userAName",
+        "userBId",
+        "userBName",
+        "lastMessage",
+        "lastSenderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a 1-to-1 Kisan Messenger thread.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "senderName", "participantUids", "text", "createdAt"]
+    },
+    "MandiRate": {
+      "title": "MandiRate",
+      "description": "Regional agricultural Mandi crop market price entry.",
+      "type": "object",
+      "properties": {
+        "cropName": { "type": "string" },
+        "mandiName": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "minPricePerQuintal": { "type": "integer" },
+        "maxPricePerQuintal": { "type": "integer" },
+        "modalPricePerQuintal": { "type": "integer" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "reportedByUid": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cropName",
+        "mandiName",
+        "state",
+        "district",
+        "minPricePerQuintal",
+        "maxPricePerQuintal",
+        "modalPricePerQuintal",
+        "latitude",
+        "longitude",
+        "reportedByUid",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SuperAdminConfig": {
+      "title": "SuperAdminConfig",
+      "description": "One-time backend-initialized Super Admin anchor (read-only from clients).",
+      "type": "object",
+      "properties": {
+        "superAdminUid": { "type": "string" },
+        "initializedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["superAdminUid", "initializedAt"]
+    }
+  },
+  "firestore": {
+    "/publicFarmers/{userId}": {
+      "schema": { "$ref": "#/entities/PublicFarmer" },
+      "description": "Public farmer directory and community profiles (PII-free)."
+    },
+    "/farmerPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerPrivate" },
+      "description": "Private PII records (mobile number and email) scoped strictly to owner."
+    },
+    "/mobileRegistry/{mobileKey}": {
+      "schema": { "$ref": "#/entities/MobileRegistry" },
+      "description": "Mobile number uniqueness registry enforcing one farmer account per mobile."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/KisanPost" },
+      "description": "Farmer community posts."
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Likes on a community post."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments on a community post."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/FarmerChat" },
+      "description": "1-to-1 farmer messenger conversations."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages in a 1-to-1 farmer conversation."
+    },
+    "/mandiRates/{rateId}": {
+      "schema": { "$ref": "#/entities/MandiRate" },
+      "description": "Mandi agricultural market rate listings with coordinates."
+    },
+    "/superAdmin/{docId}": {
+      "schema": { "$ref": "#/entities/SuperAdminConfig" },
+      "description": "Immutable Super Admin anchor initialized once by backend deployment."
+    }
+  }
+}

@@ -1,0 +1,415 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'atulyakumarsahu@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/superAdmin/config) &&
+         get(/databases/$(database)/documents/superAdmin/config).data.superAdminUid == request.auth.uid)
+      );
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidPublicFarmer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 50 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+             data.village is string && data.village.size() >= 2 && data.village.size() <= 60 &&
+             data.crops is list && data.crops.size() >= 1 && data.crops.size() <= 10 &&
+             data.crops[0] is string && data.crops[0].size() >= 1 && data.crops[0].size() <= 40 &&
+             data.farmSizeAcres is number && data.farmSizeAcres > 0 && data.farmSizeAcres <= 10000 &&
+             data.farmingType in ['ORGANIC', 'TRADITIONAL', 'MIXED', 'HORTICULTURE', 'DAIRY_CROP'] &&
+             data.preferredLanguage in ['en', 'hi', 'or'] &&
+             data.accountStatus == 'active' &&
+             data.mobileVerified is bool &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFarmerPrivate(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 15 &&
+             data.mobileNumber.matches('^\\+?[0-9]{10,14}$') &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMobileRegistry(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+             data.authorLocation is string && data.authorLocation.size() >= 2 && data.authorLocation.size() <= 80 &&
+             data.category in ['CROP_ADVICE', 'MANDI_PRICE', 'WEATHER_SOIL', 'SUCCESS_STORY', 'EQUIPMENT'] &&
+             data.cropTag is string && data.cropTag.size() >= 1 && data.cropTag.size() <= 40 &&
+             data.content is string && data.content.size() >= 3 && data.content.size() <= 1500 &&
+             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 150000)) &&
+             data.visibility == 'community' &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPostLike(data, postId, userId) {
+      return data.userId == userId &&
+             data.postId == postId &&
+             data.postVisibility == 'community' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidComment(data, postId) {
+      return data.postId == postId &&
+             data.postVisibility == 'community' &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+             data.authorLocation is string && data.authorLocation.size() >= 2 && data.authorLocation.size() <= 80 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidChat(data) {
+      return data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[0].size() <= 128 &&
+             data.participantUids[1] is string && data.participantUids[1].size() <= 128 &&
+             data.participantUids[0] != data.participantUids[1] &&
+             data.userAId is string && data.userAId.size() >= 1 && data.userAId.size() <= 128 &&
+             data.userAName is string && data.userAName.size() >= 1 && data.userAName.size() <= 60 &&
+             data.userBId is string && data.userBId.size() >= 1 && data.userBId.size() <= 128 &&
+             data.userBName is string && data.userBName.size() >= 1 && data.userBName.size() <= 60 &&
+             data.userAId in data.participantUids &&
+             data.userBId in data.participantUids &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, chatId) {
+      return data.chatId == chatId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMandiRate(data) {
+      return data.cropName is string && data.cropName.size() >= 2 && data.cropName.size() <= 50 &&
+             data.mandiName is string && data.mandiName.size() >= 2 && data.mandiName.size() <= 80 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 50 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+             data.minPricePerQuintal is int && data.minPricePerQuintal >= 0 && data.minPricePerQuintal <= 500000 &&
+             data.maxPricePerQuintal is int && data.maxPricePerQuintal >= data.minPricePerQuintal && data.maxPricePerQuintal <= 500000 &&
+             data.modalPricePerQuintal is int && data.modalPricePerQuintal >= data.minPricePerQuintal && data.modalPricePerQuintal <= data.maxPricePerQuintal &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.reportedByUid is string && data.reportedByUid.size() >= 1 && data.reportedByUid.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. PUBLIC FARMERS (PII-FREE DISCOVERY) ---
+    match /publicFarmers/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+                    (existing().accountStatus == 'active' || isOwner(userId) || isSuperAdmin());
+      allow list: if isSignedIn() && (existing().accountStatus == 'active' || isSuperAdmin());
+
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().accountStatus == 'active' &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'state', 'district', 'village',
+                         'crops', 'farmSizeAcres', 'farmingType', 'preferredLanguage',
+                         'accountStatus', 'mobileVerified', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'state', 'district', 'village',
+                         'crops', 'farmSizeAcres', 'farmingType', 'preferredLanguage',
+                         'accountStatus', 'mobileVerified', 'bio', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPublicFarmer(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidPublicFarmer(incoming()) && (
+                       isSuperAdmin() ||
+                       (isOwner(userId) &&
+                        incoming().userId == existing().userId &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().accountStatus == existing().accountStatus &&
+                        incoming().mobileVerified == existing().mobileVerified &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'displayName', 'state', 'district', 'village', 'crops',
+                          'farmSizeAcres', 'farmingType', 'preferredLanguage', 'bio', 'updatedAt'
+                        ]))
+                    );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+    }
+
+    // --- 2. FARMER PRIVATE PII ---
+    match /farmerPrivate/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'mobileNumber', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'mobileNumber', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidFarmerPrivate(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       isValidFarmerPrivate(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['mobileNumber', 'email', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+    }
+
+    // --- 3. MOBILE NUMBER UNIQUENESS REGISTRY ---
+    match /mobileRegistry/{mobileKey} {
+      allow get: if isSignedIn() && isValidId(mobileKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       mobileKey.matches('^[0-9]{10,13}$') &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'createdAt']) &&
+                       isValidMobileRegistry(incoming()) &&
+                       !exists(/databases/$(database)/documents/mobileRegistry/$(mobileKey));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(mobileKey) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- 4. KISAN FEED POSTS ---
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) &&
+                    (existing().visibility == 'community' || existing().authorId == request.auth.uid || isSuperAdmin());
+      allow list: if isSignedIn() &&
+                     (existing().visibility == 'community' || existing().authorId == request.auth.uid || isSuperAdmin());
+
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().visibility == 'community' &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'authorLocation', 'category',
+                         'cropTag', 'content', 'visibility', 'likesCount', 'commentsCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'authorLocation', 'category',
+                         'cropTag', 'content', 'imageBase64', 'visibility', 'likesCount',
+                         'commentsCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPost(incoming()) &&
+                       exists(/databases/$(database)/documents/publicFarmers/$(request.auth.uid));
+
+      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) && (
+                       isSuperAdmin() ||
+                       (existing().authorId == request.auth.uid &&
+                        incoming().authorId == existing().authorId &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().visibility == existing().visibility &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'category', 'cropTag', 'content', 'imageBase64', 'updatedAt'
+                        ])) ||
+                       (incoming().authorId == existing().authorId &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().visibility == existing().visibility &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                        (incoming().likesCount == existing().likesCount + 1 ||
+                         incoming().likesCount == existing().likesCount - 1)) ||
+                       (incoming().authorId == existing().authorId &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().visibility == existing().visibility &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                        incoming().commentsCount == existing().commentsCount + 1)
+                    );
+
+      allow delete: if isSignedIn() && isValidId(postId) &&
+                       (existing().authorId == request.auth.uid || isSuperAdmin());
+
+      // Post Likes
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(userId) &&
+                      (isOwner(userId) || existing().postVisibility == 'community');
+        allow list: if isSignedIn() && existing().postVisibility == 'community';
+
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(userId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'postId', 'postVisibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postId', 'postVisibility', 'createdAt']) &&
+                         isValidPostLike(incoming(), postId, userId) &&
+                         exists(/databases/$(database)/documents/posts/$(postId));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(userId) && isOwner(userId);
+      }
+
+      // Post Comments
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+                      existing().postVisibility == 'community';
+        allow list: if isSignedIn() && existing().postVisibility == 'community';
+
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'postId', 'postVisibility', 'authorId', 'authorName',
+                           'authorLocation', 'text', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'postId', 'postVisibility', 'authorId', 'authorName',
+                           'authorLocation', 'text', 'createdAt'
+                         ]) &&
+                         isValidComment(incoming(), postId) &&
+                         exists(/databases/$(database)/documents/posts/$(postId));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+                         (existing().authorId == request.auth.uid || isSuperAdmin());
+      }
+    }
+
+    // --- 5. KISAN MESSENGER CHATS ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) &&
+                    (request.auth.uid in existing().participantUids || isSuperAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in existing().participantUids);
+
+      allow create: if isSignedIn() && isValidId(chatId) &&
+                       (request.auth.uid in incoming().participantUids) &&
+                       incoming().keys().hasAll([
+                         'participantUids', 'userAId', 'userAName', 'userBId', 'userBName',
+                         'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'participantUids', 'userAId', 'userAName', 'userBId', 'userBName',
+                         'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidChat(incoming());
+
+      allow update: if isSignedIn() && isValidId(chatId) &&
+                       (request.auth.uid in existing().participantUids) &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().userAId == existing().userAId &&
+                       incoming().userBId == existing().userBId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidChat(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lastMessage', 'lastSenderId', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // Chat Messages (Denormalized participantUids for fast flat list security)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                      (request.auth.uid in existing().participantUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().participantUids);
+
+        allow create: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         (request.auth.uid in incoming().participantUids) &&
+                         incoming().keys().hasAll([
+                           'chatId', 'senderId', 'senderName', 'participantUids', 'text', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'chatId', 'senderId', 'senderName', 'participantUids', 'text', 'createdAt'
+                         ]) &&
+                         isValidMessage(incoming(), chatId) &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantUids);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 6. MANDI MARKET RATES & MAP ---
+    match /mandiRates/{rateId} {
+      allow get: if isSignedIn() && isValidId(rateId) &&
+                    (existing().visibility == 'public' || isSuperAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'public' || isSuperAdmin());
+
+      allow create: if isSignedIn() && isValidId(rateId) &&
+                       incoming().reportedByUid == request.auth.uid &&
+                       incoming().visibility == 'public' &&
+                       incoming().keys().hasAll([
+                         'cropName', 'mandiName', 'state', 'district',
+                         'minPricePerQuintal', 'maxPricePerQuintal', 'modalPricePerQuintal',
+                         'latitude', 'longitude', 'reportedByUid', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'cropName', 'mandiName', 'state', 'district',
+                         'minPricePerQuintal', 'maxPricePerQuintal', 'modalPricePerQuintal',
+                         'latitude', 'longitude', 'reportedByUid', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMandiRate(incoming()) &&
+                       exists(/databases/$(database)/documents/publicFarmers/$(request.auth.uid));
+
+      allow update: if isSignedIn() && isValidId(rateId) && isValidMandiRate(incoming()) && (
+                       isSuperAdmin() ||
+                       (existing().reportedByUid == request.auth.uid &&
+                        incoming().reportedByUid == existing().reportedByUid &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().visibility == existing().visibility &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'minPricePerQuintal', 'maxPricePerQuintal', 'modalPricePerQuintal', 'updatedAt'
+                        ]))
+                    );
+
+      allow delete: if isSignedIn() && isValidId(rateId) &&
+                       (existing().reportedByUid == request.auth.uid || isSuperAdmin());
+    }
+
+    // --- 7. SUPER ADMIN ONE-TIME BACKEND ANCHOR ---
+    match /superAdmin/{docId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}
